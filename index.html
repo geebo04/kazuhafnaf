@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Five Nights at the Card Server v3</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #050505;
+            color: #fff;
+            font-family: 'Consolas', 'Courier New', monospace;
+            overflow: hidden;
+            user-select: none;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: #000;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            box-shadow: inset 0 0 150px rgba(0,0,0,0.9);
+        }
+        .scanlines {
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0,0,0,0.1) 50%,
+                rgba(0,0,0,0.1)
+            );
+            background-size: 100% 4px;
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: 10;
+            pointer-events: none;
+        }
+        #monitor-toggle {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 400px;
+            height: 50px;
+            background: rgba(40, 43, 48, 0.8);
+            border-top: 4px solid #5865F2;
+            text-align: center;
+            line-height: 45px;
+            cursor: pointer;
+            pointer-events: auto;
+            transition: all 0.2s;
+            z-index: 20;
+            font-weight: bold;
+            color: #fff;
+            font-size: 18px;
+            letter-spacing: 2px;
+        }
+        #monitor-toggle:hover {
+            background: #5865F2;
+        }
+        #loading-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #111;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            font-family: 'Courier New', Courier, monospace;
+            overflow-y: auto;
+        }
+        .start-btn {
+            padding: 20px 40px;
+            font-size: 24px;
+            background: transparent;
+            color: #5865F2;
+            border: 2px solid #5865F2;
+            cursor: pointer;
+            font-family: inherit;
+            margin-top: 30px;
+            margin-bottom: 50px;
+            transition: 0.3s;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+        .start-btn:hover { background: #5865F2; color: #fff; box-shadow: 0 0 20px #5865F2; }
+        
+        .controls-hint {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 14px;
+            color: rgba(255,255,255,0.7);
+            z-index: 15;
+            pointer-events: none;
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-left: 3px solid #5865F2;
+        }
+
+        .difficulty-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            margin: 20px 0;
+            background: rgba(20, 20, 20, 0.8);
+            padding: 15px;
+            border: 1px solid #333;
+            border-radius: 5px;
+            max-width: 800px;
+        }
+        .diff-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .diff-box label {
+            font-size: 12px;
+            color: #aaa;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .diff-input {
+            width: 50px;
+            height: 40px;
+            background: #000;
+            border: 2px solid #333;
+            color: #5865F2;
+            font-family: 'Consolas', monospace;
+            font-size: 20px;
+            text-align: center;
+        }
+        .diff-input:focus {
+            border-color: #5865F2;
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="loading-screen">
+    <h1 style="color: #fff; text-shadow: 4px 4px 0 #5865F2; font-size: 3em;">CUSTOM NIGHT: v3.0</h1>
+    
+    <div class="difficulty-container">
+        <div class="diff-box">
+            <label style="color:#FF69B4">WONYOUNG</label>
+            <input type="number" id="ai-0" class="diff-input" value="5" min="0" max="20">
+        </div>
+        <div class="diff-box">
+            <label style="color:#8A2BE2">KARINA</label>
+            <input type="number" id="ai-1" class="diff-input" value="5" min="0" max="20">
+        </div>
+        <div class="diff-box">
+            <label style="color:#FFA500">SPAMMER</label>
+            <input type="number" id="ai-2" class="diff-input" value="5" min="0" max="20">
+        </div>
+        <div class="diff-box">
+            <label style="color:#FFF">GLITCH</label>
+            <input type="number" id="ai-3" class="diff-input" value="5" min="0" max="20">
+        </div>
+        <div class="diff-box">
+            <label style="color:#00FFFF">YUJIN</label>
+            <input type="number" id="ai-4" class="diff-input" value="5" min="0" max="20">
+        </div>
+        <div class="diff-box">
+            <label style="color:#FFD700">YEJI (GOLD)</label>
+            <input type="number" id="ai-5" class="diff-input" value="2" min="0" max="20">
+        </div>
+    </div>
+
+    <div style="text-align:left; color:#ccc; line-height: 1.5;">
+        <p>> INSTRUCTIONS:</p>
+        <ul style="list-style: square;">
+            <li>[SPACE] Mask / Reboot Cam</li>
+            <li>[CTRL] Flashlight</li>
+            <li>[Q/E] Vent Lights</li>
+            <li>[MOUSE] Camera & Music Box</li>
+        </ul>
+    </div>
+    <button class="start-btn" onclick="startGame()">INITIATE SHIFT</button>
+</div>
+
+<div id="game-container" style="display:none;">
+    <canvas id="gameCanvas"></canvas>
+    <div class="scanlines"></div>
+    <div id="ui-layer"></div>
+    <div class="controls-hint">
+        [SPACE] Mask/Reboot | [CTRL] Hall | [Q]/[E] Vents | [CLICK] Cam
+    </div>
+    <div id="monitor-toggle">OPEN TERMINAL</div>
+</div>
+
+<script>
+const Assets = {
+    mask: new Image(),
+    init: function() {
+        // SVG Mask Data
+        const svgString = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+            <path d="M0,0 L800,0 L800,600 L0,600 Z" fill="#111" opacity="0.95"/>
+            <path d="M100,50 C200,20 600,20 700,50 L750,550 C650,580 150,580 50,550 Z" fill="none" stroke="#333" stroke-width="20"/>
+            <path d="M150,200 Q400,100 650,200 L620,400 Q400,450 180,400 Z" fill="#1a1a1a" stroke="#5865F2" stroke-width="5"/>
+            <text x="200" y="250" font-family="monospace" fill="rgba(88, 101, 242, 0.5)" font-size="20">SYS.PROTECT</text>
+            <text x="500" y="250" font-family="monospace" fill="rgba(88, 101, 242, 0.5)" font-size="20">OFFLINE_MODE</text>
+            <rect x="350" y="350" width="100" height="2" fill="#5865F2" opacity="0.5"/>
+        </svg>`;
+        this.mask.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+
+        // Preload Animatronic Images
+        animatronics.forEach(anim => {
+            if (anim.imageSrc) {
+                const img = new Image();
+                img.src = anim.imageSrc;
+                anim.imgObject = img;
+            }
+        });
+    }
+};
+
+const AudioSys = {
+    ctx: null,
+    init: function() {
+        window.AudioContext = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioContext();
+    },
+    playTone: function(freq, type, duration, vol=0.1) {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+    },
+    playJumpscare: function() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(100, this.ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(800, this.ctx.currentTime + 0.2);
+        osc.frequency.exponentialRampToValueAtTime(50, this.ctx.currentTime + 2.0);
+        gain.gain.setValueAtTime(0.8, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 2.0);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 2.0);
+    }
+};
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let lastTime = 0;
+
+const STATE = { MENU: 0, PLAYING: 1, JUMPSCARE: 2, GAMEOVER: 3, WIN: 4 };
+let currentState = STATE.MENU;
+
+const player = {
+    view: 'OFFICE', 
+    maskOn: false,
+    maskY: -1000, 
+    flashlightOn: false,
+    leftLight: false,
+    rightLight: false,
+    camera: 1, 
+    battery: 100,
+    alive: true,
+    flashlightDisabled: false,
+    cameraDisabled: false // From Yujin
+};
+
+const musicBox = { wind: 100, depletionRate: 4, isWinding: false };
+const night = { hour: 12, timer: 0, secondsPerHour: 60 };
+
+/* *** CONFIGURATION ZONE ***
+   PASTE YOUR IMAGE LINKS INSIDE THE QUOTES for 'imageSrc'.
+   Example: imageSrc: "https://i.imgur.com/example.png",
+*/
+const animatronics = [
+    {
+        name: "Wonyoung",
+        type: "HALLWAY",
+        location: "STAGE",
+        aggression: 5,
+        timer: 5,
+        color: "#FF69B4",
+        imageSrc: null 
+    },
+    {
+        name: "Karina",
+        type: "RIGHT_VENT",
+        location: "STAGE",
+        aggression: 5,
+        timer: 6,
+        color: "#8A2BE2",
+        imageSrc: null
+    },
+    {
+        name: "Spammer",
+        type: "LEFT_VENT",
+        location: "STAGE",
+        aggression: 5,
+        timer: 7,
+        color: "#FFA500",
+        imageSrc: null
+    },
+    {
+        name: "Glitch",
+        type: "MUSIC",
+        location: "BOX",
+        aggression: 5,
+        color: "#FFFFFF",
+        imageSrc: null
+    },
+    {
+        name: "Yujin",
+        type: "CAMERA_JAM",
+        location: "HIDDEN", // Works passively
+        aggression: 5,
+        timer: 10,
+        color: "#00FFFF",
+        imageSrc: null
+    },
+    {
+        name: "Yeji",
+        type: "GOLDEN",
+        location: "HIDDEN", // Appears in office randomly
+        aggression: 2,
+        timer: 10,
+        color: "#FFD700",
+        imageSrc: null
+    }
+];
+
+const rooms = [
+    { id: 1, name: "Show Stage", x: 200, y: 100 },
+    { id: 2, name: "Dining Area", x: 400, y: 100 },
+    { id: 3, name: "Backstage", x: 100, y: 200 },
+    { id: 4, name: "West Hall", x: 200, y: 300 },
+    { id: 5, name: "East Hall", x: 400, y: 300 },
+    { id: 6, name: "Kitchen", x: 500, y: 200 },
+    { id: 11, name: "Prize Corner", x: 500, y: 100 }, 
+];
+
+const input = { space: false, ctrl: false, q: false, e: false };
+let deathTip = "";
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+
+function startGame() {
+    // Apply Inputs
+    for(let i=0; i<6; i++) {
+        const val = parseInt(document.getElementById(`ai-${i}`).value) || 0;
+        animatronics[i].aggression = val;
+    }
+    
+    Assets.init();
+    AudioSys.init();
+    document.getElementById('loading-screen').style.display = 'none';
+    document.getElementById('game-container').style.display = 'block';
+    resize();
+    resetGame();
+    currentState = STATE.PLAYING;
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+}
+
+function resetGame() {
+    player.battery = 100;
+    player.alive = true;
+    player.maskOn = false;
+    player.maskY = -window.innerHeight;
+    player.flashlightDisabled = false;
+    player.cameraDisabled = false;
+    player.view = 'OFFICE';
+    musicBox.wind = 100;
+    night.hour = 12;
+    night.timer = 0;
+    musicBox.depletionRate = 3 + (animatronics[3].aggression * 0.2); 
+
+    animatronics.forEach(a => {
+        if(a.type === 'MUSIC') a.location = "BOX";
+        else if (a.type === 'GOLDEN' || a.type === 'CAMERA_JAM') a.location = "HIDDEN";
+        else a.location = "STAGE";
+        a.timer = 5 + Math.random(); 
+    });
+}
+
+function update(dt) {
+    if (currentState === STATE.PLAYING) {
+        updateTime(dt);
+        updatePower(dt);
+        updateMask(dt);
+        updateMusicBox(dt);
+        updateAI(dt);
+        checkAttacks(dt);
+    } else if (currentState === STATE.JUMPSCARE) {
+        updateJumpscare(dt);
+    }
+}
+
+function updateTime(dt) {
+    night.timer += dt;
+    if (night.timer >= night.secondsPerHour) {
+        night.hour++;
+        night.timer = 0;
+        if (night.hour === 13) night.hour = 1;
+        if (night.hour === 6) currentState = STATE.WIN;
+    }
+}
+
+function updatePower(dt) {
+    let usage = 1; 
+    if (player.view === 'MONITOR') usage++;
+    if (player.flashlightOn) usage += 2;
+    if (player.leftLight) usage += 1;
+    if (player.rightLight) usage += 1;
+    player.battery -= usage * dt * 0.15;
+    if (player.battery <= 0) {
+        player.battery = 0;
+        player.flashlightOn = false;
+        player.leftLight = false;
+        player.rightLight = false;
+        if (player.view === 'MONITOR') toggleMonitor();
+    }
+    
+    player.flashlightOn = input.ctrl && player.battery > 0 && !player.flashlightDisabled && player.view === 'OFFICE';
+    player.leftLight = input.q && player.battery > 0 && player.view === 'OFFICE';
+    player.rightLight = input.e && player.battery > 0 && player.view === 'OFFICE';
+
+    // Camera Reboot Logic (Space while on cams)
+    if (player.view === 'MONITOR' && input.space && player.cameraDisabled) {
+        player.cameraDisabled = false; // Simple toggle fix
+        AudioSys.playTone(600, 'sine', 0.2);
+    }
+}
+
+function updateMask(dt) {
+    const speed = 2000; 
+    const targetY = player.maskOn ? 0 : -canvas.height;
+    if (player.maskY < targetY) {
+        player.maskY += speed * dt;
+        if (player.maskY > targetY) player.maskY = targetY;
+    } else if (player.maskY > targetY) {
+        player.maskY -= speed * dt;
+        if (player.maskY < targetY) player.maskY = targetY;
+    }
+}
+
+function updateMusicBox(dt) {
+    if (musicBox.isWinding) {
+        musicBox.wind += 15 * dt;
+        if (musicBox.wind > 100) musicBox.wind = 100;
+    } else {
+        musicBox.wind -= musicBox.depletionRate * dt;
+    }
+    if (musicBox.wind <= 0 && animatronics[3].location === "BOX") {
+        animatronics[3].location = "RELEASED";
+        animatronics[3].timer = 5; 
+    }
+}
+
+function updateAI(dt) {
+    animatronics.forEach(anim => {
+        if (anim.type === 'MUSIC') {
+            if (anim.location === "RELEASED") {
+                anim.timer -= dt;
+                if (anim.timer <= 0) jumpscare(anim);
+            }
+            return;
+        }
+
+        anim.timer -= dt;
+        if (anim.timer <= 0) {
+            const roll = Math.floor(Math.random() * 20) + 1;
+            if (roll <= anim.aggression) {
+                moveAnimatronic(anim);
+            }
+            anim.timer = 5.0 + (Math.random() * 0.2); 
+        }
+    });
+}
+
+function moveAnimatronic(anim) {
+    if (anim.type === "HALLWAY") {
+        const path = ["STAGE", "DINING", "HALL_FAR", "HALL_CLOSE", "OFFICE_HALL", "ATTACK"];
+        let idx = path.indexOf(anim.location);
+        if (idx < path.length - 1) {
+            if (anim.location === "OFFICE_HALL") {
+                 anim.location = "ATTACK"; 
+                 anim.timer = 1.5;
+            } else {
+                anim.location = path[idx + 1];
+            }
+        }
+    }
+    if (anim.type === "RIGHT_VENT") {
+        const path = ["STAGE", "BACKSTAGE", "PARTY", "VENT", "BLINDSPOT", "ATTACK"];
+        let idx = path.indexOf(anim.location);
+        if (idx < path.length - 1) {
+             if (anim.location === "BLINDSPOT") {
+                 anim.location = "ATTACK";
+                 anim.timer = 1;
+             } else {
+                 anim.location = path[idx + 1];
+             }
+        }
+    }
+    if (anim.type === "LEFT_VENT") {
+         const path = ["STAGE", "HALL", "VENT", "BLINDSPOT", "OFFICE"];
+         let idx = path.indexOf(anim.location);
+         if (idx < path.length - 1) {
+             if (anim.location === "BLINDSPOT") {
+                 if (player.view === 'OFFICE' && !player.maskOn) {
+                    anim.location = "OFFICE"; 
+                    player.flashlightDisabled = true;
+                    AudioSys.playTone(300, 'square', 0.1); 
+                 }
+             } else {
+                 anim.location = path[idx + 1];
+             }
+         }
+    }
+    // NEW: Yujin (Camera Jammer)
+    if (anim.type === "CAMERA_JAM") {
+        // Simple chance to jam if not already jammed
+        if (!player.cameraDisabled && anim.location === "HIDDEN") {
+            player.cameraDisabled = true;
+            AudioSys.playTone(100, 'sawtooth', 0.5); // Static sound
+        }
+    }
+    // NEW: Yeji (Golden)
+    if (anim.type === "GOLDEN") {
+        if (anim.location === "HIDDEN" && player.view === "OFFICE") {
+            anim.location = "OFFICE"; // Appears
+            anim.timer = 2.0; // Seconds to react
+            AudioSys.playTone(50, 'sine', 1.0); // Low hum
+        }
+    }
+}
+
+function checkAttacks(dt) {
+    // WONYOUNG
+    const wonyoung = animatronics[0];
+    if (wonyoung.location === "ATTACK") {
+        if (player.maskOn && player.maskY > -50) {
+            wonyoung.location = "DINING"; 
+        } else {
+            wonyoung.timer -= dt;
+            if (wonyoung.timer <= 0) jumpscare(wonyoung);
+        }
+    }
+    // KARINA
+    const karina = animatronics[1];
+    if (karina.location === "BLINDSPOT") {
+        if (player.maskOn && player.maskY > -50) {
+            karina.timer -= dt; 
+            if (karina.timer < -2) karina.location = "BACKSTAGE";
+        }
+    } else if (karina.location === "ATTACK") {
+         jumpscare(karina);
+    }
+    // YEJI (Golden)
+    const yeji = animatronics[5];
+    if (yeji.location === "OFFICE") {
+        if (player.view === "MONITOR" || player.maskOn) {
+            yeji.location = "HIDDEN"; // Avoided
+        } else {
+            yeji.timer -= dt;
+            if (yeji.timer <= 0) jumpscare(yeji);
+        }
+    }
+}
+
+let jumpTimer = 0;
+function jumpscare(anim) {
+    if (currentState === STATE.JUMPSCARE || currentState === STATE.GAMEOVER) return;
+    currentState = STATE.JUMPSCARE;
+    jumpTimer = 0;
+    
+    if (anim.name === "Wonyoung") deathTip = "TIP: Flash Hallway. If she enters, MASK immediately.";
+    else if (anim.name === "Karina") deathTip = "TIP: Check Right Vent. If seen, MASK immediately.";
+    else if (anim.name === "Glitch") deathTip = "TIP: Wind the music box (CAM 11).";
+    else if (anim.name === "Yeji") deathTip = "TIP: HALLUCINATION DETECTED. Raise Monitor or Mask immediately.";
+    else deathTip = "TIP: Unknown Error.";
+
+    AudioSys.playJumpscare();
+}
+
+function updateJumpscare(dt) {
+    jumpTimer += dt;
+    if (jumpTimer > 1.5) currentState = STATE.GAMEOVER;
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    if (currentState === STATE.PLAYING) {
+        if (player.view === 'OFFICE') drawOffice();
+        else drawMonitor();
+        drawUI();
+        drawMask(); 
+    } else if (currentState === STATE.JUMPSCARE) {
+        drawJumpscare();
+    } else if (currentState === STATE.GAMEOVER) {
+        drawGameOver();
+    } else if (currentState === STATE.WIN) {
+        drawWin();
+    }
+}
+
+function drawOffice() {
+    const w = canvas.width;
+    const h = canvas.height;
+    
+    let brightness = 20;
+    if (player.leftLight || player.rightLight) brightness = 30;
+    ctx.fillStyle = `rgb(${brightness},${brightness},${brightness+5})`;
+    ctx.fillRect(0, 0, w, h);
+
+    // Office Structure
+    ctx.fillStyle = "#000";
+    ctx.fillRect(w * 0.4, h * 0.3, w * 0.2, h * 0.7); // Hallway
+    
+    // Hallway View
+    if (player.flashlightOn) {
+        ctx.fillStyle = "rgba(255, 255, 200, 0.1)";
+        ctx.beginPath();
+        ctx.moveTo(w/2, h);
+        ctx.lineTo(w * 0.4, h * 0.3);
+        ctx.lineTo(w * 0.6, h * 0.3);
+        ctx.fill();
+        
+        const wy = animatronics[0];
+        if (wy.location === "OFFICE_HALL" || wy.location === "ATTACK") {
+            drawAnimatronic(w * 0.5, h * 0.45, 1.2, wy);
+        } else if (wy.location === "HALL_CLOSE") {
+            drawAnimatronic(w * 0.5, h * 0.4, 0.8, wy);
+        } else if (wy.location === "HALL_FAR") {
+            drawAnimatronic(w * 0.5, h * 0.35, 0.4, wy);
+        }
+    }
+
+    // Vents
+    ctx.fillStyle = "#111";
+    ctx.fillRect(0, h * 0.4, w * 0.2, h * 0.4); // Left
+    if (player.leftLight) {
+        ctx.fillStyle = "rgba(200, 200, 255, 0.2)";
+        ctx.fillRect(0, h * 0.4, w * 0.2, h * 0.4);
+        const sp = animatronics[2];
+        if (sp.location === "BLINDSPOT") drawAnimatronic(w * 0.1, h * 0.6, 1, sp);
+    }
+    
+    ctx.fillStyle = "#111";
+    ctx.fillRect(w * 0.8, h * 0.4, w * 0.2, h * 0.4); // Right
+    if (player.rightLight) {
+        ctx.fillStyle = "rgba(200, 200, 255, 0.2)";
+        ctx.fillRect(w * 0.8, h * 0.4, w * 0.2, h * 0.4);
+        const kr = animatronics[1];
+        if (kr.location === "BLINDSPOT") drawAnimatronic(w * 0.9, h * 0.6, 1, kr);
+    }
+
+    // Desk
+    ctx.fillStyle = "#222";
+    ctx.fillRect(0, h * 0.7, w, h * 0.3);
+    
+    // Spammer in office
+    if (animatronics[2].location === "OFFICE") drawAnimatronic(w * 0.2, h * 0.75, 0.8, animatronics[2]);
+    // Yeji (Golden) in office
+    if (animatronics[5].location === "OFFICE") drawAnimatronic(w * 0.5, h * 0.6, 2.0, animatronics[5]); // Giant
+    
+    drawFan(w * 0.5, h * 0.75);
+}
+
+function drawMonitor() {
+    const w = canvas.width;
+    const h = canvas.height;
+    
+    ctx.fillStyle = "#111";
+    ctx.fillRect(20, 20, w-40, h-40);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(40, 40, w-80, h-80);
+    
+    if (player.cameraDisabled) {
+        // JAMMED SCREEN
+        ctx.fillStyle = "red";
+        ctx.font = "40px Consolas";
+        ctx.textAlign = "center";
+        ctx.fillText("SIGNAL LOST", w/2, h/2);
+        ctx.font = "20px Consolas";
+        ctx.fillText("PRESS [SPACE] TO REBOOT", w/2, h/2 + 50);
+        return;
+    }
+
+    const currentRoomId = player.camera;
+    ctx.fillStyle = `rgba(255,255,255,${Math.random()*0.1})`;
+    ctx.fillRect(40,40,w-80,h-80);
+    
+    animatronics.forEach(a => {
+        let visible = false;
+        if (a.name === "Wonyoung") {
+            if (currentRoomId === 1 && a.location === "STAGE") visible = true;
+            if (currentRoomId === 2 && a.location === "DINING") visible = true;
+            if (currentRoomId === 4 && (a.location.includes("HALL"))) visible = true;
+        }
+        if (a.name === "Karina") {
+            if (currentRoomId === 1 && a.location === "STAGE") visible = true;
+            if (currentRoomId === 3 && a.location === "BACKSTAGE") visible = true;
+            if (currentRoomId === 5 && a.location.includes("PARTY")) visible = true;
+            if (currentRoomId === 5 && a.location === "VENT") visible = true;
+        }
+        if (visible) drawAnimatronic(w/2, h/2, 1, a);
+    });
+
+    if (player.camera === 11) {
+        ctx.strokeStyle = "#fff";
+        ctx.strokeRect(w/2 - 100, h/2 - 20, 200, 40);
+        ctx.fillStyle = musicBox.wind < 20 ? "red" : "white";
+        ctx.fillRect(w/2 - 98, h/2 - 18, 196 * (musicBox.wind/100), 36);
+        ctx.fillStyle = "#fff";
+        ctx.textAlign = "center";
+        ctx.fillText("SERVER STABILITY (HOLD CLICK)", w/2, h/2 - 30);
+    }
+    drawMap(w, h);
+}
+
+function drawMap(w, h) {
+    const mapScale = 0.4;
+    const mapX = w - 250;
+    const mapY = h - 250;
+    rooms.forEach(r => {
+        const x = mapX + (r.x * mapScale);
+        const y = mapY + (r.y * mapScale);
+        ctx.fillStyle = player.camera === r.id ? "#5865F2" : "#333";
+        ctx.fillRect(x, y, 40, 25);
+        ctx.fillStyle = "#fff";
+        ctx.font = "10px Arial";
+        ctx.fillText(r.id, x+5, y+15);
+    });
+}
+
+function drawMask() {
+    if (player.maskY < -canvas.height + 10) return;
+    ctx.save();
+    if (Assets.mask.complete) ctx.drawImage(Assets.mask, 0, player.maskY, canvas.width, canvas.height);
+    if (player.maskY > -10) {
+        ctx.fillStyle = "rgba(0, 255, 0, 0.05)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = `rgba(88, 101, 242, ${Math.random()*0.1})`;
+        ctx.font = "20px Consolas";
+        ctx.fillText("SYSTEM_ARMED", 50, 50);
+        ctx.fillText(`BATTERY_OPT: ${Math.floor(player.battery)}%`, 50, 80);
+    }
+    ctx.restore();
+}
+
+function drawAnimatronic(x, y, scale, anim) {
+    const size = 150 * scale;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.shadowColor = anim.color;
+    ctx.shadowBlur = 20;
+
+    // CUSTOM IMAGE CHECK
+    if (anim.imageSrc && anim.imgObject && anim.imgObject.complete) {
+        // Draw the custom image
+        // Aspect ratio of a standard photocard is roughly 2:3
+        const w = size;
+        const h = size * 1.5;
+        ctx.drawImage(anim.imgObject, -w/2, -h/2, w, h);
+        
+        // Add a colored border so you know who it is even with the image
+        ctx.strokeStyle = anim.color;
+        ctx.lineWidth = 5;
+        ctx.strokeRect(-w/2, -h/2, w, h);
+    } else {
+        // Fallback to default block
+        ctx.fillStyle = "#eee";
+        ctx.fillRect(-size/2, -size*0.75, size, size*1.5);
+        ctx.strokeStyle = anim.color;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(-size/2, -size*0.75, size, size*1.5);
+        ctx.fillStyle = "#000";
+        ctx.beginPath();
+        ctx.arc(-size*0.2, -size*0.2, size*0.1, 0, Math.PI*2);
+        ctx.arc(size*0.2, -size*0.2, size*0.1, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        if (Math.random() > 0.9) ctx.fillStyle = "red";
+        ctx.beginPath();
+        ctx.arc(-size*0.2, -size*0.2, size*0.03, 0, Math.PI*2);
+        ctx.arc(size*0.2, -size*0.2, size*0.03, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = "#000";
+        ctx.font = `bold ${size*0.1}px monospace`;
+        ctx.textAlign = "center";
+        ctx.fillText(anim.name.toUpperCase(), 0, size*0.5);
+    }
+
+    ctx.restore();
+}
+
+function drawFan(x, y) {
+    ctx.fillStyle = "#333";
+    ctx.fillRect(x-5, y, 10, 40);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Date.now() / 100);
+    ctx.fillStyle = "#555";
+    ctx.fillRect(-40, -5, 80, 10);
+    ctx.fillRect(-5, -40, 10, 80);
+    ctx.restore();
+}
+
+function drawUI() {
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.fillStyle = player.battery > 20 ? "#fff" : "red";
+    ctx.font = "24px Consolas";
+    ctx.textAlign = "left";
+    ctx.fillText(`POWER: ${Math.floor(player.battery)}%`, 20, h - 30);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#fff";
+    ctx.fillText(`${night.hour === 0 ? 12 : night.hour} AM`, w - 20, 50);
+    if (player.flashlightDisabled) {
+         ctx.fillStyle = "red";
+         ctx.font = "16px Consolas";
+         ctx.fillText("FLASHLIGHT ERROR", 200, h - 30);
+    }
+}
+
+function drawJumpscare() {
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, w, h);
+    const offX = (Math.random() - 0.5) * 50;
+    const offY = (Math.random() - 0.5) * 50;
+    const anim = animatronics.find(a => a.type !== 'MUSIC' && a.timer <= 0) || animatronics[3];
+    drawAnimatronic(w/2 + offX, h/2 + offY, 4, anim);
+}
+
+function drawGameOver() {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = "red";
+    ctx.textAlign = "center";
+    ctx.font = "50px Consolas";
+    ctx.fillText("GAME OVER", canvas.width/2, canvas.height/2 - 50);
+    ctx.fillStyle = "#fff";
+    ctx.font = "18px Consolas";
+    ctx.fillText(deathTip, canvas.width/2, canvas.height/2 + 20);
+    ctx.fillStyle = "#666";
+    ctx.font = "16px Consolas";
+    ctx.fillText("[ CLICK TO RESTART ]", canvas.width/2, canvas.height/2 + 80);
+}
+
+function drawWin() {
+    ctx.fillStyle = "#5865F2";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "center";
+    ctx.font = "50px Consolas";
+    ctx.fillText("6:00 AM", canvas.width/2, canvas.height/2);
+    ctx.font = "20px Consolas";
+    ctx.fillText("Shift Complete.", canvas.width/2, canvas.height/2 + 50);
+}
+
+window.addEventListener('keydown', e => {
+    if (!player.alive) return;
+    if (e.code === 'Space') {
+        if (player.view === 'MONITOR') {
+            // Monitor Reboot Logic
+            if(player.cameraDisabled) input.space = true; 
+            else toggleMonitor(); 
+        } else {
+             player.maskOn = !player.maskOn;
+        }
+    }
+    if (e.code === 'ControlLeft' || e.code === 'ControlRight') input.ctrl = true;
+    if (e.code === 'KeyQ') input.q = true;
+    if (e.code === 'KeyE') input.e = true;
+});
+
+window.addEventListener('keyup', e => {
+    if (e.code === 'Space') input.space = false;
+    if (e.code === 'ControlLeft' || e.code === 'ControlRight') input.ctrl = false;
+    if (e.code === 'KeyQ') input.q = false;
+    if (e.code === 'KeyE') input.e = false;
+});
+
+canvas.addEventListener('mousedown', e => {
+    if (currentState === STATE.GAMEOVER || currentState === STATE.WIN) {
+        startGame();
+        return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (player.view === 'MONITOR' && !player.cameraDisabled) {
+        const mapScale = 0.4;
+        const mapX = canvas.width - 250;
+        const mapY = canvas.height - 250;
+        rooms.forEach(r => {
+            const rx = mapX + (r.x * mapScale);
+            const ry = mapY + (r.y * mapScale);
+            if (x >= rx && x <= rx + 40 && y >= ry && y <= ry + 25) player.camera = r.id;
+        });
+        if (player.camera === 11) {
+            if (Math.abs(x - canvas.width/2) < 100 && Math.abs(y - canvas.height/2) < 20) {
+                musicBox.isWinding = true;
+                AudioSys.playTone(150, 'square', 0.1);
+            }
+        }
+    }
+});
+
+canvas.addEventListener('mouseup', () => { musicBox.isWinding = false; });
+
+function toggleMonitor() {
+    if (!player.alive) return;
+    if (player.view === 'OFFICE') {
+        player.view = 'MONITOR';
+        player.maskOn = false; 
+        document.getElementById('monitor-toggle').innerText = "CLOSE TERMINAL";
+    } else {
+        player.view = 'OFFICE';
+        document.getElementById('monitor-toggle').innerText = "OPEN TERMINAL";
+    }
+}
+document.getElementById('monitor-toggle').addEventListener('mousedown', toggleMonitor);
+
+function gameLoop(timestamp) {
+    let dt = (timestamp - lastTime) / 1000;
+    if (dt > 0.1) dt = 0.1; 
+    lastTime = timestamp;
+    update(dt);
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+</script>
+</body>
+</html>
